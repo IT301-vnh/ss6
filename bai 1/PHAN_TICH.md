@@ -1,100 +1,129 @@
-# Phân tích lỗi: chèn điểm dừng vào lộ trình
+# Phân tích và thiết kế đơn thuốc An Khang
 
-## 1. Chạy tay chèn "Chợ Lớn" (mã hiện tại)
+IT301 · Session 14 · Bài thực hành 03
 
-Sau khi thêm ba điểm bằng `append`, `_size = 3`, `_capacity = 4`, `moves = 0`. Vòng lặp cũ `range(index, self._size)` với `index = 1` chạy theo thứ tự `j = 1, 2`.
+## 1. Input / Output
 
-| Vòng (j) | Lệnh gán | _data sau vòng |
+Các giá trị nhập từ bàn phím đều là chuỗi. Hàm nghiệp vụ trả kết quả hoặc báo `ValueError`. Menu bắt lỗi, thêm tiền tố `Lỗi: ` và tiếp tục nhận lựa chọn.
+
+| Chức năng | Dữ liệu nhập | Kết quả khi hợp lệ | Trường hợp lỗi |
+|---|---|---|---|
+| 1. Tạo đơn | Số điện thoại và chuỗi thuốc, chẳng hạn `0987 654 321`, `AMOX x2` | Hàm trả `DT0004`. Menu in `Đã tạo đơn DT0004.` | Sai số điện thoại, dòng thuốc sai hoặc mã thuốc lặp. Sổ giữ nguyên. |
+| 2 → 1. Xem đơn | Số điện thoại `0912345678` | Hàm trả `["DT0001", "DT0003"]`. Menu in `Các đơn: DT0001, DT0003` | Sai số điện thoại hoặc khách chưa có đơn. |
+| 2 → 2. Xem thuốc mua nhiều nhất | Số điện thoại `0912345678` | Hàm trả `("VITC", 4)`. Menu in `Mua nhiều nhất: VITC (4)` | Sai số điện thoại hoặc khách chưa có đơn. |
+| 3. Hủy đơn | Mã đơn, chẳng hạn ` dt0001 ` | Hàm trả `0912345678`. Menu in `Đã hủy đơn của khách 0912345678.` | Mã không tồn tại hoặc đã bị hủy. |
+| 4. Thoát | Lựa chọn `4` | Khi còn 3 đơn, in `Đang lưu 3 đơn. Tạm biệt!` rồi kết thúc. | Không yêu cầu thêm dữ liệu. |
+
+### Kiểm tra dữ liệu và năm bẫy của đề
+
+| Tình huống | Đầu vào hoặc thao tác | Kết quả mong đợi |
 |---|---|---|
-| Ban đầu | Chưa dịch | `["Đón khách", "Bến Thành", "Sân bay", None]` |
-| 1 | `_data[2] = _data[1]` | `["Đón khách", "Bến Thành", "Bến Thành", None]` |
-| 2 | `_data[3] = _data[2]` | `["Đón khách", "Bến Thành", "Bến Thành", "Bến Thành"]` |
-| Kết thúc | `_data[1] = "Chợ Lớn"` | `["Đón khách", "Chợ Lớn", "Bến Thành", "Bến Thành"]` |
+| Số điện thoại sai | `12345` hoặc `1912345678` | `Lỗi: Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0` |
+| Bẫy 1. Trùng thuốc | `PARA x1, VITC x2, para x3` | `Lỗi: Thuốc lặp trong đơn: PARA` |
+| Bẫy 2. Thiếu dấu x | `AMOX 2` | `Lỗi: Dòng thuốc sai dạng: AMOX 2` |
+| Bẫy 2. Sai số lượng hoặc mã | `PARA x0`, `PARA x11`, `P x1`, `ABCDEFGHI x1` hoặc `PA-RA x1` | Từ chối từng trường hợp và giữ nguyên phần sai sau `Lỗi: Dòng thuốc sai dạng: `. |
+| Bẫy 2. Dòng rỗng | `PARA x2,,VITC x1` | `Lỗi: Dòng thuốc sai dạng: ` với phần sai là chuỗi rỗng. |
+| Bẫy 3. Đơn lỗi | Từ sổ mẫu, thử hai đơn lỗi rồi nhập `AMOX x2` cho `0987654321` | Hai lần lỗi đều giữ `next = 4`. Đơn hợp lệ có mã `DT0004`. |
+| Bẫy 4. Hết đơn | Hủy `DT0001` và `DT0003` trong sổ mẫu rồi tra `0912345678` | Cả hai cách tra đều báo `Lỗi: Khách 0912345678 chưa có đơn`. |
+| Bẫy 4. Hủy lại | Hủy `DT0003` lần thứ hai | `Lỗi: Không có đơn DT0003` |
+| Bẫy 5. Dữ liệu lớn | Tạo 30.000 đơn chia đều cho 3.000 khách rồi tra mỗi khách một lần | Mỗi khách có 10 mã. Tổng độ dài các danh sách là 30.000, thời gian tối đa 3 giây. |
+| Sai menu phụ | Chọn `3` khi tra cứu | `Lựa chọn không hợp lệ.` |
+| Sai menu chính | Chọn `5` hoặc nhập chữ | `Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 4.` |
 
-Vòng `j = 1` làm mất "Sân bay" do ghi đè ô 2 trước khi chuyển nó sang ô 3. Vòng `j = 2` tiếp tục sao chép giá trị "Bến Thành" vừa bị ghi đè. Dù `moves = 2`, kết quả sai thứ tự và mất dữ liệu.
+## 2. Luồng chương trình
 
-## 2. Vòng dịch đúng chiều; chạy tay lại
+1. Gọi `make_book()` một lần để tạo sổ mẫu. Mỗi lượt in menu chính và đọc lựa chọn dưới dạng chuỗi.
+2. Khi **tạo đơn**, bỏ khoảng trắng trong số điện thoại rồi kiểm tra đúng 10 chữ số, bắt đầu bằng 0. Tách thuốc theo dấu phẩy và giữ cả phần rỗng để phát hiện lỗi.
+   - Mỗi phần phải có mã từ 2 đến 8 ký tự chữ cái Latin hoặc chữ số, một khoảng trắng trở lên, dấu `x` hoặc `X` và số lượng nguyên từ 1 đến 10.
+   - Viết hoa mã trước khi kiểm tra trong tập `seen`. Nếu mã đã có thì báo lỗi ngay. Nếu hợp lệ, thêm mã vào tập và thêm cặp `(mã, số lượng)` vào danh sách thuốc theo thứ tự nhập.
+   - Sau khi kiểm tra xong, tạo mã, ghi chi tiết vào `orders`, dùng `by_phone.setdefault(phone, []).append(order_id)` để nối mã vào danh sách của khách rồi tăng `next`.
+3. Khi **tra cứu**, đọc số điện thoại và lựa chọn phụ. Với lựa chọn hợp lệ, chuẩn hóa số và lấy danh sách mã qua `by_phone.get(phone)`. Nếu không có đơn thì báo lỗi.
+   - Chọn `1` để lấy bản sao danh sách mã và in theo thứ tự tạo.
+   - Chọn `2` để duyệt các đơn của riêng khách đó, cộng số lượng theo từng mã thuốc vào dict `totals`, rồi chọn mã có tổng lớn nhất.
+4. Khi **hủy đơn**, bỏ khoảng trắng hai đầu và viết hoa mã. Nếu mã có trong `orders`, lấy số điện thoại của đơn, xóa đơn và gỡ mã khỏi danh sách của khách. Xóa luôn khóa số điện thoại khi danh sách rỗng. Giữ nguyên `next`.
+5. Khi **thoát**, đếm số đơn còn lại bằng `len(book["orders"])` và kết thúc vòng lặp. Dữ liệu nằm trong bộ nhớ suốt phiên chạy. Những lựa chọn khác quay về menu sau khi in kết quả hoặc thông báo lỗi.
 
-Dịch từ cuối về đầu, bắt đầu tại ô `_size` và dừng sau khi đã dịch phần tử ở ô `index` sang ô `index + 1`. Trước đó cần mở rộng nếu mảng đầy.
+### Khi hai thuốc có tổng bằng nhau
+
+Giả sử đơn đầu có `AA x1, BB x4` và đơn sau có `AA x3`. Sau khi cộng hết, `totals` là `{"AA": 4, "BB": 4}`. Python giữ nguyên thứ tự thêm khóa khi cập nhật giá trị. Vì vậy `max(totals, key=totals.get)` chọn `AA`, thuốc xuất hiện trước, dù `BB` đạt tổng 4 sớm hơn.
+
+## 3. Hai dict sau từng thao tác
+
+`orders` lưu nội dung đơn theo mã. `by_phone` lưu danh sách mã theo số điện thoại. Mỗi đơn đang có trong sổ phải xuất hiện đúng một lần trong danh sách của khách tương ứng.
+
+### Sổ mẫu
 
 ```python
-for j in range(self._size, index, -1):
-    self._data[j] = self._data[j - 1]
-    self.moves += 1
-self._data[index] = value
-self._size += 1
+orders = {
+    "DT0001": {"phone": "0912345678", "items": [("PARA", 2), ("VITC", 1)]},
+    "DT0002": {"phone": "0987654321", "items": [("AMOX", 1)]},
+    "DT0003": {"phone": "0912345678", "items": [("VITC", 3)]},
+}
+by_phone = {
+    "0912345678": ["DT0001", "DT0003"],
+    "0987654321": ["DT0002"],
+}
 ```
 
-| Vòng (j) | Lệnh gán | _data sau vòng | moves |
-|---|---|---|---:|
-| Ban đầu | Chưa dịch | `["Đón khách", "Bến Thành", "Sân bay", None]` | 0 |
-| 3 | `_data[3] = _data[2]` | `["Đón khách", "Bến Thành", "Sân bay", "Sân bay"]` | 1 |
-| 2 | `_data[2] = _data[1]` | `["Đón khách", "Bến Thành", "Bến Thành", "Sân bay"]` | 2 |
-| Kết thúc | `_data[1] = "Chợ Lớn"` | `["Đón khách", "Chợ Lớn", "Bến Thành", "Sân bay"]` | 2 |
+Khách `0912345678` có hai đơn. Từ `DT0001` và `DT0003`, ta tính được `PARA = 2` và `VITC = 1 + 3 = 4`.
 
-Số lần dịch là `3 - 1 = 2`. Các điểm cũ được bảo toàn. Phép ghi điểm mới không tính vào `moves`.
+### Theo dõi toàn bộ kịch bản phím trong bộ kiểm tra
 
-## 3. Vì sao lần chèn thứ hai báo IndexError
+Để bảng gọn, **A** là `0912345678`, **B** là `0987654321`. Các số **1, 2, 3, 4** lần lượt là `DT0001`, `DT0002`, `DT0003`, `DT0004`. Cột `orders` chỉ ghi các khóa còn tồn tại vì nội dung từng đơn đã tạo không thay đổi. Đơn 4 của B chứa `[("AMOX", 2)]`.
 
-Sau lần chèn đầu, `_capacity = 4`, `_size = 4`, vùng lưu trữ đã đầy. Mảng chỉ có các chỉ số 0, 1, 2, 3.
+| Lượt | Thao tác và kết quả | Khóa của `orders` | `by_phone` | `next` |
+|---:|---|---|---|---:|
+| 0 | Khởi tạo sổ mẫu | `{1, 2, 3}` | `{A: [1, 3], B: [2]}` | 4 |
+| 1 | Tra đơn của A, nhận 1 và 3 | `{1, 2, 3}` | `{A: [1, 3], B: [2]}` | 4 |
+| 2 | Tra thuốc của A, nhận `VITC (4)` | `{1, 2, 3}` | `{A: [1, 3], B: [2]}` | 4 |
+| 3 | Tạo đơn cho B, lặp `PARA` | `{1, 2, 3}` | `{A: [1, 3], B: [2]}` | 4 |
+| 4 | Tạo đơn cho B, sai dạng `AMOX 2` | `{1, 2, 3}` | `{A: [1, 3], B: [2]}` | 4 |
+| 5 | B nhập `AMOX x2`, tạo đơn 4 | `{1, 2, 3, 4}` | `{A: [1, 3], B: [2, 4]}` | 5 |
+| 6 | Tra `0900000000`, chưa có đơn | `{1, 2, 3, 4}` | `{A: [1, 3], B: [2, 4]}` | 5 |
+| 7 | Chọn sai menu phụ của A | `{1, 2, 3, 4}` | `{A: [1, 3], B: [2, 4]}` | 5 |
+| 8 | Hủy `dt0001` thành công | `{2, 3, 4}` | `{A: [3], B: [2, 4]}` | 5 |
+| 9 | Hủy `DT0009`, mã không tồn tại | `{2, 3, 4}` | `{A: [3], B: [2, 4]}` | 5 |
+| 10 | Tra đơn của A, chỉ còn 3 | `{2, 3, 4}` | `{A: [3], B: [2, 4]}` | 5 |
+| 11 | Chọn sai menu chính | `{2, 3, 4}` | `{A: [3], B: [2, 4]}` | 5 |
+| 12 | Thoát khi còn 3 đơn | `{2, 3, 4}` | `{A: [3], B: [2, 4]}` | 5 |
 
-Trong mã cũ, `insert(-1, "Quận 3")` không chuẩn hóa chỉ số âm, nên vòng lặp chạy `j = -1, 0, 1, 2, 3`. Khi `j = 3`, lệnh `_data[4] = _data[3]` truy cập ô không tồn tại và gây `IndexError`. Các bước dịch trước đó cũng đã làm sai dữ liệu.
-
-Cách sửa là kiểm tra trước khi dịch hoặc ghi giá trị: nếu `_size == _capacity` thì gọi `_resize(2 * self._capacity)`. Trong kịch bản này sức chứa tăng từ 4 lên 8, `_size` vẫn là 4 cho đến khi chèn xong. `copies` tăng 4 do sao chép bốn tham chiếu, còn `moves` chỉ đếm thao tác dịch khi chèn.
-
-## 4. Chỉ số âm
-
-Mã cũ chỉ giới hạn chỉ số dương vượt `_size`, nên `-1` giữ nguyên và Python hiểu các chỉ số âm theo độ dài vùng lưu trữ `_data`, không phải số điểm thực tế. Điều này làm vòng dịch sai vị trí; `-99` còn có thể gây `IndexError` ngay khi đọc ô không tồn tại.
-
-Theo đặc tả, với `n = _size`, chuẩn hóa chỉ số như sau:
+### Sổ ngay trước khi thoát
 
 ```python
-if index < 0:
-    index = max(0, self._size + index)
-elif index > self._size:
-    index = self._size
+orders = {
+    "DT0002": {"phone": "0987654321", "items": [("AMOX", 1)]},
+    "DT0003": {"phone": "0912345678", "items": [("VITC", 3)]},
+    "DT0004": {"phone": "0987654321", "items": [("AMOX", 2)]},
+}
+by_phone = {
+    "0912345678": ["DT0003"],
+    "0987654321": ["DT0002", "DT0004"],
+}
 ```
 
-Với lộ trình có 4 điểm, `-1` thành `4 - 1 = 3`, tức chèn trước điểm cuối. `-99` thành `max(0, 4 - 99) = 0`, tức chèn đầu. Với `99`, chỉ số được giới hạn về `4`, tức chèn cuối. Quy tắc cũng đúng khi lộ trình rỗng.
+## 4. Thời điểm tạo mã đơn và độ phức tạp
 
-## 5. Số tham chiếu phải dịch; Big-O
+### Vì sao chỉ cấp mã sau khi kiểm tra xong?
 
-Với `n = 6` và chỉ số đã chuẩn hóa `i`, số tham chiếu phải dịch là `n - i`.
+Nếu tăng bộ đếm trước khi kiểm tra, hai lượt nhập sai ở bước 3 và 4 sẽ lấy mất hai số 4 và 5. Đơn hợp lệ ở bước 5 khi đó sẽ nhảy tới `DT0006`. Kiểm tra toàn bộ dữ liệu trước khi ghi sổ giúp giữ nguyên cả hai dict và bộ đếm khi có lỗi.
 
-| Chèn vào | Số tham chiếu dịch |
-|---|---:|
-| 0 | 6 |
-| 2 | 4 |
-| len (6) | 0 |
+Khi hủy đơn cũng không giảm bộ đếm. Ở cuối kịch bản, sổ còn 3 đơn nhưng `DT0004` vẫn tồn tại. Dùng số đơn hiện có cộng 1 sẽ tạo trùng mã. Dùng `next = 5` sẽ cấp đúng `DT0005`. Định dạng `:04d` thêm số 0 cho đủ ít nhất bốn chữ số và vẫn cho phép mã như `DT30000`.
 
-- Tốt nhất: O(1), khi chèn cuối và còn chỗ trống.
-- Xấu nhất: O(n), khi chèn đầu hoặc phải mở rộng mảng (kể cả chèn cuối khi đầy). Nếu vừa mở rộng vừa chèn đầu, có n lần chép và n lần dịch; tổng vẫn O(n).
-- Nếu không mở rộng, bộ nhớ phụ O(1). Nếu mở rộng, vùng mới cần O(n) bộ nhớ bổ sung tại thời điểm sao chép.
+### So sánh cách tra cứu
 
-## 6. Bộ dữ liệu thử
+Gọi **n** là tổng số đơn trong sổ, **k** là số đơn của khách đang tra, **m** là tổng số dòng thuốc của khách và **s** là độ dài chuỗi thuốc của đơn mới. Bảng xét chi phí trung bình của dict và set, với số điện thoại đã chuẩn hóa có độ dài cố định.
 
-Mỗi dòng bắt đầu với một đối tượng `Route` mới, thêm các điểm ban đầu bằng `append`, sau đó gọi `insert(index, "X")`. Số lần chép trong bảng là phần tăng thêm của `copies` do lần chèn đó, không tính các lần mở rộng lúc tạo dữ liệu ban đầu.
-
-| Dữ liệu | Kết quả mong đợi | Sau khi sửa (chạy thật) |
+| Thao tác | Thời gian | Giải thích |
 |---|---|---|
-| Rỗng `[]`, index = 0 | `["X"]`, dịch 0 | `["X"]`, dịch 0, chép 0, capacity 1 |
-| Đầy `["A", "B"]`, index = 0 | `["X", "A", "B"]`, dịch 2, chép 2, capacity 4 | `["X", "A", "B"]`, dịch 2, chép 2, capacity 4 |
-| `["A", "B", "C"]`, index = -1 | `["A", "B", "X", "C"]`, dịch 1 | `["A", "B", "X", "C"]`, dịch 1, chép 0, capacity 4 |
-| `["A", "B", "C"]`, index = -99 | `["X", "A", "B", "C"]`, dịch 3 | `["X", "A", "B", "C"]`, dịch 3, chép 0, capacity 4 |
-| `["A", "B", "C"]`, index = 99 | `["A", "B", "C", "X"]`, dịch 0 | `["A", "B", "C", "X"]`, dịch 0, chép 0, capacity 4 |
+| Lọc theo số điện thoại từ một list chung | O(n) | Phải kiểm tra từng đơn, kể cả đơn của khách khác. |
+| Tìm danh sách qua `by_phone.get(phone)` | O(1) trung bình | Dùng số điện thoại làm khóa trực tiếp. |
+| Trả danh sách từ `orders_of` | O(k) | Sao chép đúng k mã để bảo vệ dữ liệu trong sổ. In k mã cũng cần O(k). |
+| Tìm thuốc mua nhiều nhất | O(k + m) | Duyệt k đơn, cộng m dòng thuốc rồi tìm tổng lớn nhất trong tối đa m mã thuốc. |
+| Tạo đơn | O(s) | Đọc chuỗi một lượt theo từng phần và dùng set để phát hiện trùng. |
+| Hủy đơn | O(k) | Tra mã trong dict trung bình O(1), sau đó tìm và xóa mã trong list của khách. |
 
-Kết quả chạy `python lo_trinh.py`:
+Danh sách mã theo khách cần thêm O(n) bộ nhớ. Khi có 30.000 đơn chia đều cho 3.000 khách, cách lọc list phải xét **90.000.000** lượt đơn cho 3.000 lần tra. Với hai dict, chương trình thực hiện 3.000 lần tìm khóa và sao chép tổng cộng **30.000** mã.
 
-```text
-Chèn Chợ Lớn vào chỉ số 1: ['Đón khách', 'Chợ Lớn', 'Bến Thành', 'Sân bay'] | dịch: 2
-Chèn Quận 3 trước điểm cuối: ['Đón khách', 'Chợ Lớn', 'Bến Thành', 'Quận 3', 'Sân bay']
-Chèn Đổ xăng vào đầu: ['Đổ xăng', 'Đón khách', 'Chợ Lớn', 'Bến Thành', 'Quận 3', 'Sân bay']
-Chèn cuối: ['Đổ xăng', 'Đón khách', 'Chợ Lớn', 'Bến Thành', 'Quận 3', 'Sân bay', 'Về nhà'] | số điểm: 7
-```
+### Kiểm chứng
 
-Kết quả chạy `python -m pytest -q` với file test gốc:
-
-```text
-....                                                                     [100%]
-4 passed in 0.04s
-```
+Chạy `python kiem_tra.py` trong thư mục chứa bốn tệp. Bộ kiểm tra gốc đạt **5/5** mục trên Python 3.12.16. Đo riêng phần tạo 30.000 đơn và tra 3.000 khách bằng `time.perf_counter()` trên 5 sổ ban đầu rỗng cho thời gian trung vị **0,217 giây**. Thời gian thực tế phụ thuộc vào máy chạy.
